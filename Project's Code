@@ -1,0 +1,82 @@
+#define BLYNK_TEMPLATE_ID "TMPL6cryVEW0Q"
+#define BLYNK_TEMPLATE_NAME "Smart Home"
+#define BLYNK_AUTH_TOKEN "pd9hvUK2BWs8LfTKYupe-hnlr_uAnd4V"
+#define BLYNK_PRINT Serial
+
+#include <WiFi.h>
+#include <BlynkSimpleEsp32.h>
+#include <DHT.h>
+
+#define DHT_PIN     4
+#define PIR_PIN     14
+#define LED_RED     26
+#define LED_GREEN   27
+#define BUZZER_PIN  25
+#define DHT_TYPE    DHT22
+#define TEMP_THRESHOLD 35.0
+
+DHT dht(DHT_PIN, DHT_TYPE);
+BlynkTimer timer;
+
+char auth[] = BLYNK_AUTH_TOKEN;
+char ssid[] = "Wokwi-GUEST";
+char pass[] = "";
+
+void checkEnvironment() {
+  float temp = dht.readTemperature();
+  float hum  = dht.readHumidity();
+  int motion = digitalRead(PIR_PIN);
+
+  if (isnan(temp) || isnan(hum)) return;
+
+  Blynk.virtualWrite(V1, temp);
+  Blynk.virtualWrite(V2, hum);
+  Blynk.virtualWrite(V3, motion);
+
+  if (temp > TEMP_THRESHOLD) {
+    digitalWrite(LED_RED, HIGH);
+    digitalWrite(LED_GREEN, LOW);
+    digitalWrite(BUZZER_PIN, HIGH);
+    Blynk.virtualWrite(V4, "WARNING: SUHU TINGGI!");
+  } else {
+    digitalWrite(LED_RED, LOW);
+    digitalWrite(LED_GREEN, HIGH);
+    digitalWrite(BUZZER_PIN, LOW);
+    Blynk.virtualWrite(V4, "NORMAL");
+  }
+
+  Serial.printf("Temp: %.1f C | Hum: %.1f%% | Motion: %s\n",
+    temp, hum, motion ? "DETECTED" : "NONE");
+}
+
+void setup() {
+  Serial.begin(115200);
+  delay(1000);
+
+  Serial.println("=== Smart Home IoT ===");
+  Serial.println("Starting DHT...");
+  dht.begin();
+
+  pinMode(PIR_PIN, INPUT);
+  pinMode(LED_RED, OUTPUT);
+  pinMode(LED_GREEN, OUTPUT);
+  pinMode(BUZZER_PIN, OUTPUT);
+
+  Serial.println("Connecting to WiFi...");
+  WiFi.begin(ssid, pass);
+  while (WiFi.status() != WL_CONNECTED) {
+    delay(500);
+    Serial.print(".");
+  }
+  Serial.println("\nWiFi Connected!");
+
+  Serial.println("Connecting to Blynk...");
+  Blynk.begin(auth, ssid, pass);
+
+  timer.setInterval(2000L, checkEnvironment);
+}
+
+void loop() {
+  Blynk.run();
+  timer.run();
+}
